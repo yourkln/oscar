@@ -74,5 +74,43 @@ can begin.
 3. **Random navmesh points routinely land in tight corners.** Added `find_open_spawn()` that samples and verifies forward + side clearance before accepting a point.
 4. **Always dump debug PNGs at each setup stage.** Saved as `_dbg_1_empty_scene.png`, `_dbg_2_humanoid_placed.png`, `_dbg_3_objects_placed.png`. This converted hours of guess-debugging into a clear pass/fail signal.
 
+## 2026-05-11 — F1-v0 (post-fix): orient_test + offset reset
+
+Three further fixes after the first "scene + objects render" milestone:
+
+5. **`base_rot` semantics.** From source: `base_rot=0` faces `+X`, not `+Z` as I'd assumed. To face the camera (camera at +Z relative to humanoid), need `base_rot = -math.pi/2`. Empirically verified by `orient_test.py` (places humanoid at four rotations, renders one PNG each — user picks the front-facing one). Pattern: when unsure of a rotation convention, sweep 4 values, don't reason about right-hand rule on faith.
+
+6. **Walking through furniture in HSSD.** `HumanoidRearrangeController` does not respect collision; it just plays motion toward the target. For OSCAR v0 the fix was to remove walking entirely — convey motionese through pointing speed + holds + pauses. Walking-with-collision is a future problem (likely needs `OracleNavAction` or path planning over the navmesh).
+
+7. **Floating after reach pose.** `calculate_reach_pose` writes into `obj_transform_offset` with VPoser-generated mocap data that includes a non-trivial vertical/rotational component. `calculate_stop_pose` only updates `joint_pose`, so the leftover reach-offset stays in place and the avatar floats during the subsequent stop frames. Fix: reset `obj_transform_offset` to identity (`mn.Matrix4(...)` constructed from four identity column vectors) immediately after `calculate_stop_pose`. Do NOT modify the offset during reach — the reach data needs it. Confirmed by source: `HumanoidBaseController.__init__` and `reset()` both initialize the offset to identity, so we're matching the controller's canonical state.
+
+### Wrappers we now use in every scenario script
+
+```python
+def _identity_offset(controller):
+    controller.obj_transform_offset = mn.Matrix4(
+        mn.Vector4(1.0, 0.0, 0.0, 0.0),
+        mn.Vector4(0.0, 1.0, 0.0, 0.0),
+        mn.Vector4(0.0, 0.0, 1.0, 0.0),
+        mn.Vector4(0.0, 0.0, 0.0, 1.0),
+    )
+
+def stop_grounded(controller):
+    controller.calculate_stop_pose()
+    _identity_offset(controller)
+
+def reach_grounded(controller, target, hand):
+    controller.calculate_reach_pose(target, index_hand=hand)
+    # leave offset alone; reach mocap needs its natural offset
+```
+
+### Lessons for future scenarios
+
+- **Don't guess rotation conventions.** Sweep + visual confirm. 30 seconds saves hours.
+- **Reach poses live in their own coordinate stance.** Always reset offset before going to stop/idle.
+- **Random navmesh + furniture = chaos.** Use clearance-checked spawn or hardcoded positions in a known-open part of the scene.
+- **Skip walking until we have an open scene** or path planning. Static + pointing is enough for F1 ostensive cues.
+
+
 
 
