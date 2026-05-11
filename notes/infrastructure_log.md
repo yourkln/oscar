@@ -39,3 +39,25 @@ Verdict: hardware/software stack is solid for OSCAR Phase 1.
 Infrastructure milestone reached. Phase 1 (benchmark scenario authoring)
 can begin.
 
+## 2026-05-11 — Humanoid walking, mp4 rendered
+
+- `humanoid_motion.py` plays walking motion via
+  `HumanoidRearrangeController(MOTION_PKL)`, advancing per-frame:
+  - `controller.calculate_walk_pose(target_vec)`
+  - `pose = controller.get_pose()` → flat array
+  - `joints = pose[:-16]`, `base_xform = pose[-16:]`, `offset_xform = pose[-32:-16]`
+  - `humanoid.set_joint_transform(joints, offset_xform, base_xform)`
+  - Note arg order is (joints, OFFSET, BASE).
+- Canonical references on the pod:
+  - `habitat-lab/examples/tutorials/humanoids_tutorial.ipynb`
+  - `habitat-lab/test/test_humanoid.py`
+  - Controllers live under `articulated_agent_controllers/`, NOT
+    `articulated_agents/humanoids/` (I had the wrong path initially).
+- `KinematicHumanoid` requires bare `habitat_sim.Simulator` to be
+  monkey-patched: `sim.sensors = {}`, `sim.agents_mgr = None`. These
+  attributes are normally provided by habitat-lab's Env wrapper.
+- Output: 120-frame mp4 of female_0 walking toward camera, headless on H200.
+
+**Phase 0 infrastructure complete.** Full pipeline (scene + humanoid + motion + video) validated end-to-end.
+
+
