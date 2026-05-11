@@ -60,4 +60,19 @@ can begin.
 
 **Phase 0 infrastructure complete.** Full pipeline (scene + humanoid + motion + video) validated end-to-end.
 
+## 2026-05-11 — F1-v0 (pedagogical pointing) scenario working
+
+- Path: `/workspace/oscar/scenarios/f1_pointing/run.py`. Two modes via flag: `--mode doing` / `--mode showing`. Outputs paired mp4 + metadata JSON.
+- HSSD scene `103997919_171031233` in `hab3_bench_assets/hab3-hssd/`.
+- Four YCB objects (apple, banana, strawberry, lemon) placed in a row 1m in front of the humanoid; she points at the two red ones (apple, strawberry).
+- Motionese parameters baked into mode: showing = walk_mult 0.4, hold 45 frames, pause 45 frames; doing = walk_mult 1.0, hold 8 frames, no pause.
+
+### Gotchas discovered (the real lessons of this iteration)
+
+1. **HSSD scene_instance.json loads do NOT populate the navmesh.** Must `sim.recompute_navmesh(sim.pathfinder, NavMeshSettings(agent_radius=0.3, agent_height=1.7))` after sim construction. Calling pathfinder methods on an empty navmesh = segfault.
+2. **`auto_update_sensor_transform=True` hijacks the third-person camera.** With a bare habitat_sim.Simulator and an external agent owning the RGB sensor, this flag causes the humanoid wrapper to override the agent's pose — rendered frames become useless. Set to `False`.
+3. **Random navmesh points routinely land in tight corners.** Added `find_open_spawn()` that samples and verifies forward + side clearance before accepting a point.
+4. **Always dump debug PNGs at each setup stage.** Saved as `_dbg_1_empty_scene.png`, `_dbg_2_humanoid_placed.png`, `_dbg_3_objects_placed.png`. This converted hours of guess-debugging into a clear pass/fail signal.
+
+
 
