@@ -111,6 +111,84 @@ def reach_grounded(controller, target, hand):
 - **Random navmesh + furniture = chaos.** Use clearance-checked spawn or hardcoded positions in a known-open part of the scene.
 - **Skip walking until we have an open scene** or path planning. Static + pointing is enough for F1 ostensive cues.
 
+## 2026-05-12 — PARTNR integration milestone (Phase 2 underway)
+
+Major architectural pivot from our hand-coded F1 scenario to building on top of
+**PARTNR** (Meta AI, ICLR 2025). PARTNR ships 100k pre-built episodes across
+60 HSSD houses with humanoid + Spot multi-agent setup. Architecture validated;
+OSCAR becomes a cue layer extension, not a from-scratch benchmark.
+
+### Working multi-view parallel-execution script
+
+Path on pod: `/workspace/oscar/partnr-planner/oscar_parallel_demo.py` (v5)
+
+Capability: loads one PARTNR episode, submits a skill to each agent, runs
+them concurrently in `planner.process_high_level_actions`, captures all
+canonical RGB sensor views per tick, saves grid mp4 + individual view mp4s.
+
+Verified working: both agents move in parallel, video output with correct
+sensor labels, h264 quality (crf=18), HBAO-lit rendering. This is the
+foundation for OSCAR-Bench scenario rendering.
+
+### Critical findings (do not relearn)
+
+1. **PARTNR uses sensor uuid `head_rgb`, `arm_rgb`, etc.** These do NOT
+   match any robot's canonical `params.cameras` dict keys. They fall back
+   to stage-level habitat sensors at default positions and DO NOT track
+   the agent — they're effectively "static cameras in the world."
+   
+2. **Each robot's REAL cameras are in its `params.cameras` dict** in
+   habitat-lab source (`habitat-lab/habitat/articulated_agents/robots/`):
+   - **Spot:** `head_stereo_left/right` (body-attached front cams),
+     `articulated_agent_arm_rgb` and `articulated_agent_jaw_rgb`
+     (attached to wrist link 6, MOVE with the arm), `third` (chase
+     cam with `cam_look_at_pos`, tracks via look-at semantics).
+   - **Humanoid (KinematicHumanoid):** `head` (first-person via
+     `cam_look_at_pos`, +0.25m forward, +Z look-at), `third` (chase).
+   - **Fetch:** `articulated_agent_arm` (link 22), `head`, `third`.
+   - **Stretch:** `head` (link 14), `third`.
+   
+3. **Sensor uuid in observations = `agent_<id>_<sensor_uuid>`.** For
+   canonical robot cameras the uuid is the cameras-dict KEY directly:
+   e.g., `agent_0_articulated_agent_arm_rgb`, `agent_1_head`.
+
+4. **Lighting: HSSD scenes load with `no_lights` layout.** Static geometry
+   has baked vertex lighting → visible. Articulated URDFs (Spot, humanoid)
+   have NO baked lighting → render as flat BLACK SILHOUETTES. Fix:
+   `habitat.simulator.habitat_sim_v0.enable_hbao=True` enables ambient
+   occlusion → agents become visible with proper materials.
+
+5. **Multi-agent observations.** `sim.get_sensor_observations()` returns
+   a flat dict `{agent_<id>_<sensor_uuid>: img}` when there are multiple
+   agents, NOT a nested `{agent_id: {sensor: img}}` dict (unlike what
+   some habitat-sim versions do). Query is `obs[full_prefixed_key]`.
+
+6. **PARTNR sim init is ~2 minutes per run.** Heavy. For OSCAR scenario
+   generation we'll need to amortize this — either run many episodes
+   per sim launch, or build a long-running episode-iteration server.
+
+7. **The `head_rgb`-style stage-level sensors should not be used for VLA
+   evaluation.** They don't track agents. Use only the canonical robot
+   cameras above. For a custom "VLA input" cam, add a new entry to
+   `robot.params.cameras` (subclass + register the robot type) — not via
+   Hydra position-overrides on the stage sensors.
+
+### Verified canonical run command
+
+```bash
+cd /workspace/oscar/partnr-planner
+HYDRA_FULL_ERROR=1 python oscar_parallel_demo.py \
+    hydra.run.dir="." \
+    habitat.dataset.data_path=data/datasets/partnr_episodes/v0_0/val_mini.json.gz \
+    +oscar_episode_id="334" \
+    +oscar_robot_skill="Navigate" +oscar_robot_target="apple_5" \
+    +oscar_human_skill="Navigate" +oscar_human_target="couch_23" \
+    habitat.simulator.habitat_sim_v0.enable_hbao=True
+```
+
+Output: per-camera mp4s + grid_all_views.mp4 in `./results/oscar_demo/`.
+
+
 
 
 
