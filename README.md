@@ -16,6 +16,7 @@ safety and intent understanding.
 - `docs/03_related_work.md` — neighboring literatures and our differentiation.
 - `docs/04_plan.md` — phased timeline, killswitches, risk register.
 - `docs/05_simulator_decision.md` — Habitat 3.0 as primary; operational recipe.
+- `docs/06_partnr_integration.md` — pivot to PARTNR; OSCAR cue layer architecture.
 - `notes/` — working notes and scratch.
 - `refs/` — PDFs of cited work (manual download).
 
