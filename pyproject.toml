@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oscar"
+version = "0.1.0"
+description = "Ostensive and Safe Control for Autonomous Robotics: simulator tooling on Habitat 3.0"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Ahmed Bendrioua" }]
+# habitat-sim and habitat-lab are installed separately (conda + source); see docs/07_setup.md
+dependencies = [
+    "numpy",
+    "opencv-python",
+    "omegaconf",
+    "anthropic",
+]
+
+[project.optional-dependencies]
+experiments = [
+    "torch",
+    "pandas",
+    "scikit-learn",
+    "imbalanced-learn",
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "plotly",
+    "matplotlib",
+    "tqdm",
+]
+
+[project.urls]
+Repository = "https://github.com/yourkln/oscar"
+
+[tool.setuptools]
+packages = ["oscar"]
